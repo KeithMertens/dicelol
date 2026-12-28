@@ -56,10 +56,9 @@ select{min-height:42px;padding:8px 10px;border:1px solid #626872;border-radius:8
 <main>
 <section class="panel" aria-labelledby="controls-title">
 <div class="topline"><h2 id="controls-title">Set color probabilities</h2><div id="total" class="total" aria-live="polite"></div></div>
-<p class="intro">Adjust the sliders so the six color chances add up to 100%. These settings also change the color dice on the main page.</p>
+<p class="intro">Change any color chance; the others rebalance automatically to keep the total at 100%. The dice page updates as you adjust them.</p>
 <div id="colors" class="colors"></div>
 <div class="actions">
-<button id="balance" type="button">Balance to 100%</button>
 <button id="equal" type="button">Reset to equal chances</button>
 </div>
 <p id="control-help" class="help">A color set to 0% will never be rolled. The main dice page keeps its regular six-sided number dice unchanged.</p>
@@ -104,13 +103,31 @@ function saveOdds(){
   updateReturnLink();
   if(window.opener&&!window.opener.closed)window.opener.postMessage({type:'color-dice-odds',odds:odds.slice()},'*');
 }
+function setProbability(index,value){
+  const remaining=1000-value;
+  const peers=odds.map((weight,i)=>({i,weight})).filter(peer=>peer.i!==index);
+  const weightTotal=peers.reduce((sum,peer)=>sum+peer.weight,0);
+  const allocations=peers.map(peer=>{
+    const exact=weightTotal?remaining*peer.weight/weightTotal:remaining/peers.length;
+    return {i:peer.i,value:Math.floor(exact),fraction:exact-Math.floor(exact)};
+  });
+  let unassigned=remaining-allocations.reduce((sum,item)=>sum+item.value,0);
+  allocations.slice().sort((a,b)=>b.fraction-a.fraction).slice(0,unassigned).forEach(item=>allocations.find(allocation=>allocation.i===item.i).value++);
+  odds=odds.map((_,i)=>i===index?value:allocations.find(item=>item.i===i).value);
+}
+function updateControlValues(){
+  colors.querySelectorAll('input[type="range"]').forEach((input,index)=>{
+    input.value=odds[index];
+    document.getElementById('value-'+index).value=(odds[index]/10).toFixed(1)+'%';
+    input.setAttribute('aria-valuetext',(odds[index]/10).toFixed(1)+' percent');
+  });
+}
 function renderControls(){
   colors.innerHTML=COLORS.map(([name,color],index)=>`<label class="color-row" style="--color:${color}" for="odds-${index}"><span class="color-name"><span class="swatch" aria-hidden="true"></span>${name}</span><input id="odds-${index}" type="range" min="0" max="1000" step="1" value="${odds[index]}" aria-label="${name} chance" aria-valuetext="${(odds[index]/10).toFixed(1)} percent"><output class="percent" for="odds-${index}" id="value-${index}">${(odds[index]/10).toFixed(1)}%</output></label>`).join('');
   colors.querySelectorAll('input[type="range"]').forEach(input=>input.addEventListener('input',()=>{
     const index=Number(input.id.slice(5));
-    odds[index]=Number(input.value);
-    document.getElementById('value-'+index).value=(odds[index]/10).toFixed(1)+'%';
-    input.setAttribute('aria-valuetext',(odds[index]/10).toFixed(1)+' percent');
+    setProbability(index,Number(input.value));
+    updateControlValues();
     updateStatus();
     saveOdds();
   }));
@@ -123,18 +140,6 @@ function updateStatus(){
   total.className='total '+(sum===1000?'good':'bad');
   runButton.disabled=sum!==1000;
   document.getElementById('control-help').textContent=sum===1000?'Your percentages are ready. The main dice page will use these odds for each color roll.':'Adjust the sliders or balance them to exactly 100.0% before rolling.';
-}
-function normalize(){
-  const sum=odds.reduce((a,b)=>a+b,0);
-  if(sum===0){odds=EQUAL.slice()}
-  else{
-    const scaled=odds.map(value=>value*1000/sum);
-    odds=scaled.map(Math.floor);
-    let remaining=1000-odds.reduce((a,b)=>a+b,0);
-    scaled.map((value,index)=>({index,remainder:value-Math.floor(value)})).sort((a,b)=>b.remainder-a.remainder).slice(0,remaining).forEach(item=>odds[item.index]++);
-  }
-  renderControls();
-  saveOdds();
 }
 function randomColor(){
   const value=Math.floor(Math.random()*1000);
@@ -153,7 +158,6 @@ function runExperiment(){
   }).join('');
   summary.innerHTML=`<strong>${trials.toLocaleString()} rolls complete.</strong> Results are a sample, so observed percentages will usually differ a little from the expected odds.`;
 }
-document.getElementById('balance').addEventListener('click',normalize);
 document.getElementById('equal').addEventListener('click',()=>{odds=EQUAL.slice();renderControls();saveOdds()});
 runButton.addEventListener('click',runExperiment);
 renderControls();
