@@ -87,6 +87,7 @@ const total=document.getElementById('total');
 const runButton=document.getElementById('run');
 const summary=document.getElementById('summary');
 const resultRoot=document.getElementById('results');
+const oddsChannel=typeof BroadcastChannel==='function'&&location.protocol!=='file:'?new BroadcastChannel('color-dice-odds'):null;
 let odds=EQUAL.slice();
 let sharedState={};
 try{sharedState=JSON.parse(window.name)||{}}catch(error){sharedState={}}
@@ -101,7 +102,9 @@ function saveOdds(){
   window.name=JSON.stringify(sharedState);
   history.replaceState(null,'','?odds='+odds.join(','));
   updateReturnLink();
-  if(window.opener&&!window.opener.closed)window.opener.postMessage({type:'color-dice-odds',odds:odds.slice()},'*');
+  const message={type:'color-dice-odds',odds:odds.slice()};
+  if(oddsChannel)oddsChannel.postMessage(message);
+  if(window.opener&&!window.opener.closed)window.opener.postMessage(message,'*');
 }
 function setProbability(index,value){
   const remaining=1000-value;
