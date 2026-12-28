@@ -94,7 +94,7 @@ document.querySelectorAll('aside').forEach((a,i)=>{const board=sponsorBoards[i];
 for(let i=1;i<=6;i++)$('n').add(new Option(i+' dice',i,i==3,i==3));
 [['B&W','#fff'],['Blue','#3b8cff'],['Green','#3c3'],['Red','#f55'],['Pink','#f8c'],['Gold','#e5b52e'],['Silver','#bbb']].forEach(t=>$('th').add(new Option(t[0],t[1])));
 function rnd(n){const u=new Uint32Array(1),m=4294967296-4294967296%n;do crypto.getRandomValues(u);while(u[0]>=m);return u[0]%n}
-let h=[],score=0,busy=false,odds=DEFAULT_ODDS.slice(),oddsTab=null,oddsSyncTimer=null;
+let h=[],score=0,busy=false,odds=DEFAULT_ODDS.slice(),oddsTab=null;
 function colorRoll(){let r=rnd(1000);for(let i=0;i<odds.length;i++){if(r<odds[i])return i;r-=odds[i]}return 5}
 const num=()=>$('type').value=='n';
 const sq=(v,n,t)=>`<span class="sq" style="background:${n?'#eee;color:#000':C[v][1]}">${t??(n?v+1:'·')}</span>`;
@@ -118,7 +118,7 @@ $('go').onclick=()=>{if(busy)return;busy=true;scrollTo(0,0);waiting();snd.curren
 $('n').onchange=$('type').onchange=()=>{roll();save()};
 $('th').onchange=e=>{document.body.style.setProperty('--f',e.target.value);save()};
 $('anti-ban-mode').onchange=e=>document.body.classList.toggle('anti-ban-mode',e.target.checked);
-window.addEventListener('message',e=>{if(e.source!==oddsTab||!e.data||e.data.type!=='color-dice-odds'||!validOdds(e.data.odds))return;odds=e.data.odds.slice();history.replaceState(null,'','?odds='+odds.join(','));save();clearTimeout(oddsSyncTimer);oddsSyncTimer=setTimeout(()=>{if(!num())roll();save()},140)});
+window.addEventListener('message',e=>{if(e.source!==oddsTab||!e.data||e.data.type!=='color-dice-odds'||!validOdds(e.data.odds))return;odds=e.data.odds.slice();history.replaceState(null,'','?odds='+odds.join(','));save()});
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{$('sc').textContent=score+=+b.dataset.d;save()});
 $('ver').onclick=()=>$('hist').parentNode.scrollIntoView({behavior:'smooth'});
 history.scrollRestoration='manual';
